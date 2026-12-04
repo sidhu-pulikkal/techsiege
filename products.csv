@@ -1,0 +1,5 @@
+product,api_commodity_name,ref_shelf_life_hours,ref_temp_c,safe_max_temp_c,default_price_per_kg
+Tomato,Tomato,240,12,25,30
+Banana,Banana,168,14,28,40
+Green Chilli,Green Chilli,192,8,25,60
+Coriander,Coriander(Leaves),96,4,15,50
