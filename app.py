@@ -45,18 +45,8 @@ from simulator import (
     trigger_door_open,
 )
 
-# Force Streamlit's theme config to light mode with deep teal primary color
-try:
-    st_config.set_option("theme.base", "light")
-    st_config.set_option("theme.primaryColor", "#1F5C66")
-    st_config.set_option("theme.backgroundColor", "#F5F7F7")
-    st_config.set_option("theme.secondaryBackgroundColor", "#FFFFFF")
-    st_config.set_option("theme.textColor", "#1B2326")
-except Exception:
-    pass
-
 # ---------------------------------------------------------------------------
-# Page setup & deliberate design system (teal + cool off-white, light-locked)
+# Page setup & dynamic Light / Dark theme system
 # ---------------------------------------------------------------------------
 st.set_page_config(
     layout="wide",
@@ -64,290 +54,445 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-CUSTOM_CSS = """
+if "theme_mode" not in st.session_state:
+    st.session_state.theme_mode = "light"
+
+IS_DARK = st.session_state.theme_mode == "dark"
+
+THEMES: dict[str, dict[str, str]] = {
+    "light": {
+        "color_scheme": "light",
+        "primary": "#1F5C66",
+        "primary_dark": "#153F46",
+        "primary_hover": "#153F46",
+        "heading": "#153F46",
+        "bg": "#F5F7F7",
+        "surface": "#FFFFFF",
+        "surface_alt": "#F1F4F5",
+        "row_hover": "#F8FAFA",
+        "row_highlight": "#EDF5F6",
+        "row_divider": "#EDF1F2",
+        "text": "#1B2326",
+        "muted": "#5A686E",
+        "border": "#DDE4E5",
+        "input_border": "#C9D3D6",
+        "accent": "#3B6E8C",
+        "area_fill": "#DCE7EE",
+        "safe_fg": "#1E6F50",
+        "safe_bg": "#EDF7F2",
+        "safe_bd": "#B7DEC9",
+        "warn_fg": "#9A6300",
+        "warn_bg": "#FEF7E6",
+        "warn_bd": "#F2D59B",
+        "risk_fg": "#B42318",
+        "risk_bg": "#FEF2F2",
+        "risk_bd": "#F5C2BE",
+        "neutral_fg": "#4B585E",
+        "neutral_bg": "#EFF3F4",
+        "neutral_bd": "#CFD8DA",
+        "teal_fg": "#153F46",
+        "teal_bg": "#E9F1F2",
+        "teal_bd": "#BDD3D6",
+        "notice_fg": "#153F46",
+        "notice_bg": "#EDF4F6",
+        "notice_bd": "#BDD3D6",
+        "code_bg": "#EEF2F3",
+        "code_fg": "#153F46",
+        "btn_sec_hover": "#EFF3F4",
+        "btn_dis_bg": "#F2F5F6",
+        "btn_dis_fg": "#8A979D",
+        "btn_dis_bd": "#E2E8EA",
+        "menu_hover": "#EEF3F4",
+        "slider_track": "#DCE3E5",
+        "bar_bg": "#E7ECEE",
+        "map_bg": "#EDF1F2",
+        "chart_primary": "#1F5C66",
+        "chart_warn": "#B47300",
+        "chart_safe": "#1E6F50",
+        "chart_risk": "#B42318",
+        "chart_grid": "#EBF0F1",
+        "chart_domain": "#CFD8DA",
+        "chart_diag": "#9AA5AA",
+    },
+    "dark": {
+        "color_scheme": "dark",
+        "primary": "#2B7E8C",
+        "primary_dark": "#7ED3DE",
+        "primary_hover": "#226672",
+        "heading": "#7ED3DE",
+        "bg": "#0E1417",
+        "surface": "#162025",
+        "surface_alt": "#1C2A30",
+        "row_hover": "#1E2E35",
+        "row_highlight": "#18343C",
+        "row_divider": "#223138",
+        "text": "#E6EEF0",
+        "muted": "#9BAEB5",
+        "border": "#26363D",
+        "input_border": "#32464F",
+        "accent": "#69A9CE",
+        "area_fill": "#223C4B",
+        "safe_fg": "#5FD1A2",
+        "safe_bg": "#122D24",
+        "safe_bd": "#215442",
+        "warn_fg": "#F2C15A",
+        "warn_bg": "#2E2411",
+        "warn_bd": "#5C461B",
+        "risk_fg": "#F67B72",
+        "risk_bg": "#331817",
+        "risk_bd": "#692B28",
+        "neutral_fg": "#B4C3C9",
+        "neutral_bg": "#1E2A30",
+        "neutral_bd": "#31434C",
+        "teal_fg": "#82D7E2",
+        "teal_bg": "#152E34",
+        "teal_bd": "#285761",
+        "notice_fg": "#CBE8EC",
+        "notice_bg": "#142A30",
+        "notice_bd": "#26525C",
+        "code_bg": "#1D2B31",
+        "code_fg": "#82D7E2",
+        "btn_sec_hover": "#1E2E35",
+        "btn_dis_bg": "#1A2429",
+        "btn_dis_fg": "#5D7078",
+        "btn_dis_bd": "#26353C",
+        "menu_hover": "#22333B",
+        "slider_track": "#2A3B43",
+        "bar_bg": "#1F2D33",
+        "map_bg": "#121B1F",
+        "chart_primary": "#4EB8C7",
+        "chart_warn": "#F2C15A",
+        "chart_safe": "#5FD1A2",
+        "chart_risk": "#F67B72",
+        "chart_grid": "#24343B",
+        "chart_domain": "#3B505A",
+        "chart_diag": "#6C828C",
+    },
+}
+
+THEME = THEMES["dark" if IS_DARK else "light"]
+
+# Sync Streamlit theme config with active light/dark selection
+try:
+    st_config.set_option("theme.base", "dark" if IS_DARK else "light")
+    st_config.set_option("theme.primaryColor", THEME["primary"])
+    st_config.set_option("theme.backgroundColor", THEME["bg"])
+    st_config.set_option("theme.secondaryBackgroundColor", THEME["surface"])
+    st_config.set_option("theme.textColor", THEME["text"])
+except Exception:
+    pass
+
+
+def _build_custom_css(t: dict[str, str]) -> str:
+    """Build theme-aware CSS for light and dark modes."""
+    return f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-:root {
-    color-scheme: light !important;
-    --primary-color: #1F5C66;
-    --background-color: #F5F7F7;
-    --secondary-background-color: #FFFFFF;
-    --text-color: #1B2326;
-    --cg-primary: #1F5C66;
-    --cg-primary-dark: #153F46;
-    --cg-bg: #F5F7F7;
-    --cg-surface: #FFFFFF;
-    --cg-text: #1B2326;
-    --cg-muted: #5A686E;
-    --cg-border: #DDE4E5;
-    --cg-accent: #3B6E8C;
-    --cg-safe-fg: #1E6F50;
-    --cg-safe-bg: #EDF7F2;
-    --cg-safe-bd: #B7DEC9;
-    --cg-warn-fg: #9A6300;
-    --cg-warn-bg: #FEF7E6;
-    --cg-warn-bd: #F2D59B;
-    --cg-risk-fg: #B42318;
-    --cg-risk-bg: #FEF2F2;
-    --cg-risk-bd: #F5C2BE;
-    --cg-neutral-fg: #4B585E;
-    --cg-neutral-bg: #EFF3F4;
-    --cg-neutral-bd: #CFD8DA;
-}
+:root {{
+    color-scheme: {t['color_scheme']} !important;
+    --primary-color: {t['primary']};
+    --background-color: {t['bg']};
+    --secondary-background-color: {t['surface']};
+    --text-color: {t['text']};
+    --cg-primary: {t['primary']};
+    --cg-primary-dark: {t['primary_dark']};
+    --cg-primary-hover: {t['primary_hover']};
+    --cg-heading: {t['heading']};
+    --cg-bg: {t['bg']};
+    --cg-surface: {t['surface']};
+    --cg-surface-alt: {t['surface_alt']};
+    --cg-row-hover: {t['row_hover']};
+    --cg-row-highlight: {t['row_highlight']};
+    --cg-row-divider: {t['row_divider']};
+    --cg-text: {t['text']};
+    --cg-muted: {t['muted']};
+    --cg-border: {t['border']};
+    --cg-input-border: {t['input_border']};
+    --cg-accent: {t['accent']};
+    --cg-safe-fg: {t['safe_fg']};
+    --cg-safe-bg: {t['safe_bg']};
+    --cg-safe-bd: {t['safe_bd']};
+    --cg-warn-fg: {t['warn_fg']};
+    --cg-warn-bg: {t['warn_bg']};
+    --cg-warn-bd: {t['warn_bd']};
+    --cg-risk-fg: {t['risk_fg']};
+    --cg-risk-bg: {t['risk_bg']};
+    --cg-risk-bd: {t['risk_bd']};
+    --cg-neutral-fg: {t['neutral_fg']};
+    --cg-neutral-bg: {t['neutral_bg']};
+    --cg-neutral-bd: {t['neutral_bd']};
+    --cg-teal-fg: {t['teal_fg']};
+    --cg-teal-bg: {t['teal_bg']};
+    --cg-teal-bd: {t['teal_bd']};
+    --cg-notice-fg: {t['notice_fg']};
+    --cg-notice-bg: {t['notice_bg']};
+    --cg-notice-bd: {t['notice_bd']};
+}}
 
-html, body, [class*="css"] {
+html, body, [class*="css"] {{
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: var(--cg-text);
-}
+}}
 
-.stApp, [data-testid="stAppViewContainer"] {
+.stApp, [data-testid="stAppViewContainer"] {{
     background-color: var(--cg-bg) !important;
     color: var(--cg-text) !important;
-}
+}}
 
-header[data-testid="stHeader"] {
+header[data-testid="stHeader"] {{
     background-color: var(--cg-bg) !important;
     border-bottom: 1px solid var(--cg-border);
-}
+}}
 
 header[data-testid="stHeader"] button,
 header[data-testid="stHeader"] svg,
-header[data-testid="stHeader"] span {
+header[data-testid="stHeader"] span {{
     color: var(--cg-neutral-fg) !important;
     fill: currentColor;
-}
+}}
 
-section[data-testid="stSidebar"] {
-    background-color: #FFFFFF !important;
+section[data-testid="stSidebar"] {{
+    background-color: var(--cg-surface) !important;
     border-right: 1px solid var(--cg-border);
     color: var(--cg-text) !important;
-}
+}}
 
 section[data-testid="stSidebar"] p,
 section[data-testid="stSidebar"] label,
 section[data-testid="stSidebar"] span,
-section[data-testid="stSidebar"] div {
+section[data-testid="stSidebar"] div {{
     color: var(--cg-text);
-}
+}}
 
-section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
     color: var(--cg-muted) !important;
-}
+}}
 
-.block-container {
+hr {{
+    border-color: var(--cg-border) !important;
+}}
+
+.block-container {{
     padding-top: 1.25rem;
     padding-bottom: 2.5rem;
     max-width: 1440px;
-}
+}}
 
-@media (max-width: 768px) {
-    .block-container {
+@media (max-width: 768px) {{
+    .block-container {{
         padding-top: 3.5rem !important;
-    }
-}
+    }}
+}}
 
-/* Force light readable text across native Streamlit markdown, headings, labels */
+/* Readable text across native Streamlit markdown, headings, labels */
 [data-testid="stMarkdownContainer"] p,
 [data-testid="stMarkdownContainer"] li,
 [data-testid="stMarkdownContainer"] strong,
 [data-testid="stWidgetLabel"] p,
-[data-testid="stWidgetLabel"] label {
+[data-testid="stWidgetLabel"] label {{
     color: var(--cg-text) !important;
-}
+}}
 
-[data-testid="stCaptionContainer"] p {
+[data-testid="stCaptionContainer"] p {{
     color: var(--cg-muted) !important;
-}
+}}
 
-code {
-    background-color: #EEF2F3 !important;
-    color: #153F46 !important;
+code {{
+    background-color: {t['code_bg']} !important;
+    color: {t['code_fg']} !important;
     border: 1px solid var(--cg-border);
     padding: 0.1rem 0.35rem;
     border-radius: 3px;
     font-size: 0.84em;
-}
+}}
 
-/* Native Tabs - deep teal indicator, dark text */
-[data-testid="stTabs"] [role="tablist"] {
+/* Native Tabs - teal indicator, high-contrast labels */
+[data-testid="stTabs"] [role="tablist"] {{
     border-bottom: 1px solid var(--cg-border);
     gap: 1.25rem;
-}
-[data-testid="stTabs"] button[role="tab"] {
+}}
+[data-testid="stTabs"] button[role="tab"] {{
     color: var(--cg-muted) !important;
     background: transparent !important;
     font-weight: 500;
     padding-left: 0.25rem;
     padding-right: 0.25rem;
-}
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    color: var(--cg-primary-dark) !important;
+}}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
+    color: var(--cg-heading) !important;
     font-weight: 600;
-}
-[data-testid="stTabs"] button[role="tab"]:focus {
+}}
+[data-testid="stTabs"] button[role="tab"]:focus {{
     outline: none !important;
     box-shadow: none !important;
-}
-[data-testid="stTabs"] button[role="tab"]:focus-visible {
+}}
+[data-testid="stTabs"] button[role="tab"]:focus-visible {{
     outline: 2px solid var(--cg-primary) !important;
     outline-offset: 2px;
-}
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
-    background-color: #1F5C66 !important;
-}
-[data-testid="stTabs"] [data-baseweb="tab-border"] {
+}}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
+    background-color: {t['chart_primary']} !important;
+}}
+[data-testid="stTabs"] [data-baseweb="tab-border"] {{
     background-color: var(--cg-border) !important;
-}
+}}
 
-/* Native Inputs, Selectboxes, NumberInputs - crisp white light styling */
+/* Native Inputs, Selectboxes, NumberInputs */
 [data-baseweb="select"] > div,
 [data-baseweb="select"] div,
 [data-baseweb="input"] > div,
 [data-baseweb="base-input"],
-[data-testid="stNumberInput"] > div > div {
-    background-color: #FFFFFF !important;
+[data-testid="stNumberInput"] > div > div {{
+    background-color: var(--cg-surface) !important;
     color: var(--cg-text) !important;
-    border-color: #C9D3D6 !important;
+    border-color: var(--cg-input-border) !important;
     border-radius: 5px !important;
-}
+}}
 [data-baseweb="select"] span,
 [data-baseweb="select"] svg,
 [data-baseweb="input"] input,
 [data-testid="stNumberInput"] input,
-[data-testid="stNumberInput"] button {
+[data-testid="stNumberInput"] button {{
     color: var(--cg-text) !important;
     background-color: transparent !important;
-}
+}}
 /* Dropdown menu popover */
 [data-baseweb="popover"] ul,
-[data-baseweb="menu"] {
-    background-color: #FFFFFF !important;
+[data-baseweb="menu"] {{
+    background-color: var(--cg-surface) !important;
     color: var(--cg-text) !important;
     border: 1px solid var(--cg-border) !important;
-}
-[data-baseweb="menu"] li {
+}}
+[data-baseweb="menu"] li {{
     color: var(--cg-text) !important;
-    background-color: #FFFFFF !important;
-}
-[data-baseweb="menu"] li:hover {
-    background-color: #EEF3F4 !important;
-}
+    background-color: var(--cg-surface) !important;
+}}
+[data-baseweb="menu"] li:hover {{
+    background-color: {t['menu_hover']} !important;
+}}
 
-/* Native Sliders - deep teal instead of red */
+/* Native Sliders - teal accent */
 [data-testid="stSlider"] div[role="slider"],
-div[data-baseweb="slider"] div[role="slider"] {
-    background-color: #1F5C66 !important;
-    border-color: #1F5C66 !important;
-}
+div[data-baseweb="slider"] div[role="slider"] {{
+    background-color: {t['chart_primary']} !important;
+    border-color: {t['chart_primary']} !important;
+}}
 [data-testid="stSlider"] [data-testid="stThumbValue"],
 [data-testid="stSlider"] [data-testid="stTickBarMin"],
-[data-testid="stSlider"] [data-testid="stTickBarMax"] {
-    color: var(--cg-primary-dark) !important;
+[data-testid="stSlider"] [data-testid="stTickBarMax"] {{
+    color: var(--cg-heading) !important;
     background-color: transparent !important;
-}
-div[data-baseweb="slider"] > div > div {
-    background-color: #DCE3E5 !important;
-}
-div[data-baseweb="slider"] > div > div > div {
-    background-color: #1F5C66 !important;
-    background: #1F5C66 !important;
-}
+}}
+div[data-baseweb="slider"] > div > div {{
+    background-color: {t['slider_track']} !important;
+}}
+div[data-baseweb="slider"] > div > div > div {{
+    background-color: {t['chart_primary']} !important;
+    background: {t['chart_primary']} !important;
+}}
 
-/* Native Expanders - clean white box, dark readable header */
-[data-testid="stExpander"] {
-    background-color: #FFFFFF !important;
+/* Native Expanders */
+[data-testid="stExpander"] {{
+    background-color: var(--cg-surface) !important;
     border: 1px solid var(--cg-border) !important;
     border-radius: 6px !important;
-}
-[data-testid="stExpander"] details summary {
-    background-color: #FFFFFF !important;
-    color: var(--cg-primary-dark) !important;
+}}
+[data-testid="stExpander"] details summary {{
+    background-color: var(--cg-surface) !important;
+    color: var(--cg-heading) !important;
     border-radius: 6px !important;
-}
+}}
 [data-testid="stExpander"] details summary p,
-[data-testid="stExpander"] details summary svg {
-    color: var(--cg-primary-dark) !important;
+[data-testid="stExpander"] details summary svg {{
+    color: var(--cg-heading) !important;
     fill: currentColor;
-}
+}}
 
 /* Native Containers with border=True */
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background-color: #FFFFFF !important;
+[data-testid="stVerticalBlockBorderWrapper"] {{
+    background-color: var(--cg-surface) !important;
     border-color: var(--cg-border) !important;
     border-radius: 6px !important;
-}
+}}
+
+/* JSON viewer in expander */
+[data-testid="stJson"] {{
+    background-color: var(--cg-surface-alt) !important;
+    border-radius: 5px;
+    padding: 0.4rem;
+}}
 
 /* Alerts (st.info, st.error, st.success) */
-[data-testid="stAlert"] {
+[data-testid="stAlert"] {{
     border-radius: 6px !important;
-}
-div[data-baseweb="notification"] {
-    background-color: #EDF4F6 !important;
-    color: #153F46 !important;
-    border: 1px solid #BDD3D6 !important;
-}
+}}
+div[data-baseweb="notification"] {{
+    background-color: var(--cg-notice-bg) !important;
+    color: var(--cg-notice-fg) !important;
+    border: 1px solid var(--cg-notice-bd) !important;
+}}
 
 /* Buttons - consistent heights, clear primary/secondary/disabled states */
 .stButton > button,
-[data-testid="stFormSubmitButton"] > button {
+[data-testid="stFormSubmitButton"] > button {{
     border-radius: 5px !important;
     font-weight: 500 !important;
     font-size: 0.86rem !important;
     min-height: 2.25rem !important;
     transition: background-color 0.12s ease, border-color 0.12s ease;
-}
+}}
 .stButton > button[kind="secondary"],
-[data-testid="stBaseButton-secondary"] {
-    background-color: #FFFFFF !important;
+[data-testid="stBaseButton-secondary"] {{
+    background-color: var(--cg-surface) !important;
     color: var(--cg-text) !important;
-    border: 1px solid #C9D3D6 !important;
-}
+    border: 1px solid var(--cg-input-border) !important;
+}}
 .stButton > button[kind="secondary"]:hover,
-[data-testid="stBaseButton-secondary"]:hover {
-    background-color: #EFF3F4 !important;
+[data-testid="stBaseButton-secondary"]:hover {{
+    background-color: {t['btn_sec_hover']} !important;
     border-color: var(--cg-primary) !important;
-    color: var(--cg-primary-dark) !important;
-}
+    color: var(--cg-heading) !important;
+}}
 .stButton > button[kind="primary"],
 [data-testid="stBaseButton-primary"],
-[data-testid="stFormSubmitButton"] > button {
+[data-testid="stFormSubmitButton"] > button {{
     background-color: var(--cg-primary) !important;
     border: 1px solid var(--cg-primary) !important;
     color: #FFFFFF !important;
-}
+}}
 .stButton > button[kind="primary"] p,
-[data-testid="stFormSubmitButton"] > button p {
+[data-testid="stFormSubmitButton"] > button p {{
     color: #FFFFFF !important;
-}
+}}
 .stButton > button[kind="primary"]:hover,
 [data-testid="stBaseButton-primary"]:hover,
-[data-testid="stFormSubmitButton"] > button:hover {
-    background-color: var(--cg-primary-dark) !important;
-    border-color: var(--cg-primary-dark) !important;
-}
+[data-testid="stFormSubmitButton"] > button:hover {{
+    background-color: var(--cg-primary-hover) !important;
+    border-color: var(--cg-primary-hover) !important;
+}}
 .stButton > button:disabled,
-[data-testid="stBaseButton-secondary"]:disabled {
-    background-color: #F2F5F6 !important;
-    color: #8A979D !important;
-    border: 1px solid #E2E8EA !important;
+[data-testid="stBaseButton-secondary"]:disabled {{
+    background-color: {t['btn_dis_bg']} !important;
+    color: {t['btn_dis_fg']} !important;
+    border: 1px solid {t['btn_dis_bd']} !important;
     opacity: 1 !important;
-}
-.stButton > button:disabled p {
-    color: #8A979D !important;
-}
-.stButton > button:focus-visible {
+}}
+.stButton > button:disabled p {{
+    color: {t['btn_dis_fg']} !important;
+}}
+.stButton > button:focus-visible {{
     outline: 2px solid var(--cg-primary) !important;
     outline-offset: 2px;
-}
+}}
 
 /* Tabular figures everywhere numbers appear */
-.tabular, table, td, th {
+.tabular, table, td, th {{
     font-variant-numeric: tabular-nums;
-}
+}}
 
 /* Header masthead */
-.cg-masthead {
+.cg-masthead {{
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -356,30 +501,30 @@ div[data-baseweb="notification"] {
     padding-bottom: 0.85rem;
     margin-bottom: 0.75rem;
     border-bottom: 1px solid var(--cg-border);
-}
-.cg-brand-title {
+}}
+.cg-brand-title {{
     margin: 0 !important;
     font-size: 1.65rem !important;
     font-weight: 700 !important;
     letter-spacing: -0.02em;
-    color: var(--cg-primary-dark) !important;
+    color: var(--cg-heading) !important;
     line-height: 1.2 !important;
-}
-.cg-brand-tagline {
+}}
+.cg-brand-tagline {{
     margin: 0.2rem 0 0 0 !important;
     font-size: 0.92rem !important;
     color: var(--cg-muted) !important;
     font-weight: 400;
-}
-.cg-status-strip {
+}}
+.cg-status-strip {{
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
     align-items: center;
-}
+}}
 
 /* Semantic badges */
-.cg-badge {
+.cg-badge {{
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
@@ -390,15 +535,15 @@ div[data-baseweb="notification"] {
     border: 1px solid var(--cg-border);
     line-height: 1.3;
     white-space: nowrap;
-}
-.cg-badge-safe { color: var(--cg-safe-fg); background: var(--cg-safe-bg); border-color: var(--cg-safe-bd); }
-.cg-badge-warn { color: var(--cg-warn-fg); background: var(--cg-warn-bg); border-color: var(--cg-warn-bd); }
-.cg-badge-risk { color: var(--cg-risk-fg); background: var(--cg-risk-bg); border-color: var(--cg-risk-bd); }
-.cg-badge-neutral { color: var(--cg-neutral-fg); background: var(--cg-neutral-bg); border-color: var(--cg-neutral-bd); }
-.cg-badge-teal { color: var(--cg-primary-dark); background: #E9F1F2; border-color: #BDD3D6; }
+}}
+.cg-badge-safe {{ color: var(--cg-safe-fg); background: var(--cg-safe-bg); border-color: var(--cg-safe-bd); }}
+.cg-badge-warn {{ color: var(--cg-warn-fg); background: var(--cg-warn-bg); border-color: var(--cg-warn-bd); }}
+.cg-badge-risk {{ color: var(--cg-risk-fg); background: var(--cg-risk-bg); border-color: var(--cg-risk-bd); }}
+.cg-badge-neutral {{ color: var(--cg-neutral-fg); background: var(--cg-neutral-bg); border-color: var(--cg-neutral-bd); }}
+.cg-badge-teal {{ color: var(--cg-teal-fg); background: var(--cg-teal-bg); border-color: var(--cg-teal-bd); }}
 
 /* Restrained equal-height KPI cards */
-.cg-kpi-card {
+.cg-kpi-card {{
     background: var(--cg-surface);
     border: 1px solid var(--cg-border);
     border-radius: 6px;
@@ -408,121 +553,121 @@ div[data-baseweb="notification"] {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-}
-.cg-kpi-label {
+}}
+.cg-kpi-label {{
     font-size: 0.73rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--cg-muted);
     margin-bottom: 0.25rem;
-}
-.cg-kpi-value {
+}}
+.cg-kpi-value {{
     font-size: 1.38rem;
     font-weight: 700;
     color: var(--cg-text);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
-}
-.cg-kpi-sub {
+}}
+.cg-kpi-sub {{
     font-size: 0.77rem;
     color: var(--cg-muted);
     margin-top: 0.28rem;
     line-height: 1.35;
-}
+}}
 
 /* Section headers */
-.cg-section-title {
+.cg-section-title {{
     font-size: 1.0rem;
     font-weight: 600;
-    color: var(--cg-primary-dark);
+    color: var(--cg-heading);
     margin: 0.5rem 0 0.25rem 0;
-}
-.cg-section-sub {
+}}
+.cg-section-sub {{
     font-size: 0.82rem;
     color: var(--cg-muted);
     margin: 0 0 0.6rem 0;
-}
+}}
 
-/* Clean custom HTML tables (replaces dark canvas dataframe) */
-.cg-table-wrap {
+/* Clean custom HTML tables */
+.cg-table-wrap {{
     width: 100%;
     overflow-x: auto;
-    background: #FFFFFF;
+    background: var(--cg-surface);
     border: 1px solid var(--cg-border);
     border-radius: 6px;
-}
-.cg-table {
+}}
+.cg-table {{
     width: 100%;
     border-collapse: collapse;
     font-size: 0.82rem;
     color: var(--cg-text);
-}
-.cg-table thead th {
-    background: #F1F4F5;
-    color: var(--cg-primary-dark);
+}}
+.cg-table thead th {{
+    background: var(--cg-surface-alt);
+    color: var(--cg-heading);
     font-weight: 600;
     text-align: left;
     padding: 0.55rem 0.65rem;
     border-bottom: 1px solid var(--cg-border);
     white-space: nowrap;
-}
-.cg-table tbody td {
+}}
+.cg-table tbody td {{
     padding: 0.46rem 0.55rem;
-    border-bottom: 1px solid #EDF1F2;
+    border-bottom: 1px solid var(--cg-row-divider);
     color: var(--cg-text);
     vertical-align: top;
-}
-.cg-table tbody td:first-child {
+}}
+.cg-table tbody td:first-child {{
     white-space: nowrap;
-}
-.cg-table tbody tr:last-child td {
+}}
+.cg-table tbody tr:last-child td {{
     border-bottom: none;
-}
-.cg-table tbody tr:hover {
-    background: #F8FAFA;
-}
-.cg-table tbody tr.cg-row-highlight {
-    background: #EDF5F6;
+}}
+.cg-table tbody tr:hover {{
+    background: var(--cg-row-hover);
+}}
+.cg-table tbody tr.cg-row-highlight {{
+    background: var(--cg-row-highlight);
     font-weight: 500;
-}
+}}
 
 /* Human review flag */
-.cg-review-flag {
+.cg-review-flag {{
     display: inline-block;
-    background: var(--cg-risk-fg);
+    background: #B42318;
     color: #FFFFFF;
     font-size: 0.71rem;
     font-weight: 700;
     letter-spacing: 0.03em;
     padding: 0.16rem 0.5rem;
     border-radius: 4px;
-}
+}}
 
 /* Shelf-life bar */
-.cg-bar-wrap {
+.cg-bar-wrap {{
     width: 100%;
     height: 12px;
-    background: #E7ECEE;
+    background: {t['bar_bg']};
     border-radius: 4px;
     overflow: hidden;
     border: 1px solid var(--cg-border);
-}
-.cg-bar-fill {
+}}
+.cg-bar-fill {{
     height: 100%;
     border-radius: 3px;
-}
+}}
 
 /* Pydeck offline fallback canvas background */
-div[data-testid="stDeckGlJsonChart"] {
+div[data-testid="stDeckGlJsonChart"] {{
     border: 1px solid var(--cg-border);
     border-radius: 6px;
-    background-color: #EDF1F2;
+    background-color: {t['map_bg']};
     overflow: hidden;
-}
+}}
 
 /* Legend strip */
-.cg-legend {
+.cg-legend {{
     display: flex;
     flex-wrap: wrap;
     gap: 0.9rem;
@@ -530,46 +675,49 @@ div[data-testid="stDeckGlJsonChart"] {
     color: var(--cg-muted);
     margin-top: 0.45rem;
     align-items: center;
-}
-.cg-dot {
+}}
+.cg-dot {{
     display: inline-block;
     width: 9px;
     height: 9px;
     border-radius: 50%;
     margin-right: 0.35rem;
-}
+}}
 
 /* Notice banner for simulated evaluation */
-.cg-notice-box {
-    background: #EDF4F6;
-    border: 1px solid #BDD3D6;
-    color: #153F46;
+.cg-notice-box {{
+    background: var(--cg-notice-bg);
+    border: 1px solid var(--cg-notice-bd);
+    color: var(--cg-notice-fg);
     border-radius: 6px;
     padding: 0.75rem 1.0rem;
     font-size: 0.86rem;
     line-height: 1.45;
     margin-bottom: 0.85rem;
-}
-.cg-error-box {
-    background: #FEF2F2;
-    border: 1px solid #F5C2BE;
-    color: #B42318;
+}}
+.cg-error-box {{
+    background: var(--cg-risk-bg);
+    border: 1px solid var(--cg-risk-bd);
+    color: var(--cg-risk-fg);
     border-radius: 6px;
     padding: 0.75rem 1.0rem;
     font-size: 0.86rem;
     font-weight: 600;
     margin-bottom: 0.85rem;
-}
+}}
 </style>
 """
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+
+st.markdown(_build_custom_css(THEME), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
 # SVG inline icon helper & HTML formatting helpers
 # ---------------------------------------------------------------------------
-def svg_icon(name: str, color: str = "#1F5C66") -> str:
+def svg_icon(name: str, color: str | None = None) -> str:
     """Return a clean minimal SVG icon string without relying on emojis."""
+    stroke_color = color or THEME["chart_primary"]
     paths = {
         "truck": '<path d="M10 17h4V5H2v12h3m15 0h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
         "alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
@@ -577,7 +725,7 @@ def svg_icon(name: str, color: str = "#1F5C66") -> str:
     inner = paths.get(name, "")
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" '
-        f'fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
+        f'fill="none" stroke="{stroke_color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
         f'style="vertical-align:-2px;margin-right:5px;">{inner}</svg>'
     )
 
@@ -628,28 +776,28 @@ def render_html_table(
     st.markdown(table_html, unsafe_allow_html=True)
 
 
-def _style_altair_light(chart: alt.Chart) -> alt.Chart:
-    """Configure crisp light-theme surfaces, axes, and legends for Altair charts."""
+def _style_altair(chart: alt.Chart) -> alt.Chart:
+    """Configure theme-aware surfaces, axes, and legends for Altair charts."""
     return (
         chart.configure(
-            background="#FFFFFF",
+            background=THEME["surface"],
             padding={"top": 12, "right": 18, "bottom": 12, "left": 10},
         )
-        .configure_view(stroke="#DDE4E5", strokeWidth=1, fill="#FFFFFF")
+        .configure_view(stroke=THEME["border"], strokeWidth=1, fill=THEME["surface"])
         .configure_axis(
-            labelColor="#4B585E",
-            titleColor="#1B2326",
-            gridColor="#EBF0F1",
-            domainColor="#CFD8DA",
-            tickColor="#CFD8DA",
+            labelColor=THEME["muted"],
+            titleColor=THEME["text"],
+            gridColor=THEME["chart_grid"],
+            domainColor=THEME["chart_domain"],
+            tickColor=THEME["chart_domain"],
             labelFont="Inter, sans-serif",
             titleFont="Inter, sans-serif",
             labelFontSize=11,
             titleFontSize=12,
         )
         .configure_legend(
-            labelColor="#1B2326",
-            titleColor="#1B2326",
+            labelColor=THEME["text"],
+            titleColor=THEME["text"],
             orient="bottom",
             direction="horizontal",
             columns=2,
@@ -785,21 +933,21 @@ _init_session_state()
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown(
-        '<div style="padding-bottom:0.55rem;border-bottom:1px solid #DDE4E5;margin-bottom:0.85rem;">'
-        '<div style="font-size:1.25rem;font-weight:700;color:#153F46;letter-spacing:-0.01em;">ChillGuard</div>'
-        '<div style="font-size:0.78rem;color:#5A686E;">Cold-chain control &amp; diagnostics</div>'
+        '<div style="padding-bottom:0.55rem;border-bottom:1px solid var(--cg-border);margin-bottom:0.85rem;">'
+        '<div style="font-size:1.25rem;font-weight:700;color:var(--cg-heading);letter-spacing:-0.01em;">ChillGuard</div>'
+        '<div style="font-size:0.78rem;color:var(--cg-muted);">Cold-chain control &amp; diagnostics</div>'
         "</div>",
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div style="font-size:0.86rem;font-weight:600;color:#153F46;margin-bottom:0.35rem;">Simulation Playback</div>', unsafe_allow_html=True)
+    st.markdown('<div style="font-size:0.86rem;font-weight:600;color:var(--cg-heading);margin-bottom:0.35rem;">Simulation Playback</div>', unsafe_allow_html=True)
     play_badge = (
         '<span class="cg-badge cg-badge-safe">PLAYING (2s/tick)</span>'
         if st.session_state.is_playing
         else '<span class="cg-badge cg-badge-neutral">PAUSED</span>'
     )
     st.markdown(
-        f"{play_badge} &nbsp;<span style='font-size:0.78rem;color:#5A686E;' class='tabular'>Ticks: {st.session_state.tick_count}</span>",
+        f"{play_badge} &nbsp;<span style='font-size:0.78rem;color:var(--cg-muted);' class='tabular'>Ticks: {st.session_state.tick_count}</span>",
         unsafe_allow_html=True,
     )
 
@@ -822,7 +970,7 @@ with st.sidebar:
     )
 
     st.divider()
-    st.markdown('<div style="font-size:0.86rem;font-weight:600;color:#153F46;margin-bottom:0.35rem;">Inject Vehicle Event</div>', unsafe_allow_html=True)
+    st.markdown('<div style="font-size:0.86rem;font-weight:600;color:var(--cg-heading);margin-bottom:0.35rem;">Inject Vehicle Event</div>', unsafe_allow_html=True)
     lot_ids = [lot["lot_id"] for lot in st.session_state.lots]
     if st.session_state.selected_lot_id not in lot_ids:
         st.session_state.selected_lot_id = lot_ids[0]
@@ -879,16 +1027,16 @@ with st.sidebar:
 
     if st.session_state.event_notice:
         st.markdown(
-            f'<div style="font-size:0.78rem;color:#153F46;background:#EDF4F6;border:1px solid #BDD3D6;'
+            f'<div style="font-size:0.78rem;color:var(--cg-notice-fg);background:var(--cg-notice-bg);border:1px solid var(--cg-notice-bd);'
             f'border-radius:4px;padding:0.4rem 0.55rem;margin-top:0.35rem;">{html.escape(st.session_state.event_notice)}</div>',
             unsafe_allow_html=True,
         )
 
     st.divider()
-    st.markdown('<div style="font-size:0.86rem;font-weight:600;color:#153F46;margin-bottom:0.35rem;">Data Sources</div>', unsafe_allow_html=True)
+    st.markdown('<div style="font-size:0.86rem;font-weight:600;color:var(--cg-heading);margin-bottom:0.35rem;">Data Sources</div>', unsafe_allow_html=True)
     key_status = get_api_key_status()
     st.markdown(
-        f"<div style='font-size:0.8rem;color:#1B2326;line-height:1.6;'>"
+        f"<div style='font-size:0.8rem;color:var(--cg-text);line-height:1.6;'>"
         f"OpenWeather key loaded: <strong>{'yes' if key_status['OPENWEATHER_API_KEY'] else 'no'}</strong><br>"
         f"data.gov.in key loaded: <strong>{'yes' if key_status['DATA_GOV_API_KEY'] else 'no'}</strong>"
         f"</div>",
@@ -901,7 +1049,7 @@ with st.sidebar:
     p_src_now = str(sample_p.get("source", "default"))
 
     st.markdown(
-        f"<div style='margin-top:0.45rem;font-size:0.78rem;color:#5A686E;line-height:1.55;'>"
+        f"<div style='margin-top:0.45rem;font-size:0.78rem;color:var(--cg-muted);line-height:1.55;'>"
         f"Weather API: {source_badge_html(w_src_now)}<br>"
         f"<span class='tabular'>Fetched: {html.escape(str(sample_w.get('fetched_at', 'n/a')))}</span><br>"
         f"Note: {html.escape(str(sample_w.get('status_note', 'n/a')))}<br><br>"
@@ -935,24 +1083,41 @@ with st.sidebar:
 
 
 # ---------------------------------------------------------------------------
-# Masthead Header (ChillGuard + tagline + honest provenance strip)
+# Masthead Header (ChillGuard + tagline + provenance strip + theme toggle)
 # ---------------------------------------------------------------------------
 sample_weather_top = next(iter(st.session_state.weather_by_city.values()), {})
 sample_price_top = next(iter(st.session_state.prices_by_product.values()), {})
+mh_left, mh_toggle = st.columns([5.4, 1.0], vertical_alignment="bottom")
+with mh_left:
+    st.markdown(
+        f"""
+        <div class="cg-masthead" style="border-bottom:none;margin-bottom:0;padding-bottom:0.35rem;">
+            <div>
+                <h1 class="cg-brand-title">ChillGuard</h1>
+                <p class="cg-brand-tagline">Cold-chain and food-loss decision system</p>
+            </div>
+            <div class="cg-status-strip">
+                {source_badge_html("simulated", "VEHICLE TELEMETRY: ")}
+                {source_badge_html(str(sample_weather_top.get("source", "estimated")), "WEATHER: ")}
+                {source_badge_html(str(sample_price_top.get("source", "default")), "MANDI PRICES: ")}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+with mh_toggle:
+    toggle_label = "Light mode" if IS_DARK else "Dark mode"
+    if st.button(
+        toggle_label,
+        key="theme_toggle_btn",
+        use_container_width=True,
+        help="Switch between light mode and dark mode",
+    ):
+        st.session_state.theme_mode = "light" if IS_DARK else "dark"
+        st.rerun()
+
 st.markdown(
-    f"""
-    <div class="cg-masthead">
-        <div>
-            <h1 class="cg-brand-title">ChillGuard</h1>
-            <p class="cg-brand-tagline">Cold-chain and food-loss decision system</p>
-        </div>
-        <div class="cg-status-strip">
-            {source_badge_html("simulated", "VEHICLE TELEMETRY: ")}
-            {source_badge_html(str(sample_weather_top.get("source", "estimated")), "WEATHER: ")}
-            {source_badge_html(str(sample_price_top.get("source", "default")), "MANDI PRICES: ")}
-        </div>
-    </div>
-    """,
+    '<div style="border-bottom:1px solid var(--cg-border);margin:0.35rem 0 0.75rem 0;"></div>',
     unsafe_allow_html=True,
 )
 
@@ -1057,12 +1222,22 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
     span = max(max_lat - min_lat, max_lon - min_lon)
     zoom = 5.5 if span < 3.5 else (5.05 if span < 6.0 else 4.7)
 
+    planned_color = [138, 162, 173, 170] if IS_DARK else [130, 146, 153, 180]
+    reroute_color = [78, 184, 199, 245] if IS_DARK else [31, 92, 102, 245]
+    city_dot_color = [155, 174, 181, 215] if IS_DARK else [98, 112, 117, 210]
+    city_txt_color = [180, 198, 205, 235] if IS_DARK else [90, 104, 110, 225]
+    sel_fill_color = [78, 184, 199, 70] if IS_DARK else [31, 92, 102, 55]
+    sel_line_color = [126, 211, 222, 245] if IS_DARK else [21, 63, 70, 245]
+    veh_line_color = [14, 20, 23, 255] if IS_DARK else [255, 255, 255, 255]
+    veh_txt_color = [230, 238, 240, 255] if IS_DARK else [21, 63, 70, 255]
+    veh_txt_bg = [22, 32, 37, 235] if IS_DARK else [255, 255, 255, 230]
+
     layers = [
         pdk.Layer(
             "PathLayer",
             data=planned_paths,
             get_path="path",
-            get_color=[130, 146, 153, 180],
+            get_color=planned_color,
             width_scale=1,
             width_min_pixels=2,
             pickable=False,
@@ -1071,7 +1246,7 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
             "PathLayer",
             data=rerouted_paths,
             get_path="path",
-            get_color=[31, 92, 102, 245],
+            get_color=reroute_color,
             width_scale=1,
             width_min_pixels=4,
             pickable=False,
@@ -1080,7 +1255,7 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
             "ScatterplotLayer",
             data=city_points,
             get_position="[lon, lat]",
-            get_fill_color=[98, 112, 117, 210],
+            get_fill_color=city_dot_color,
             get_radius=7000,
             radius_min_pixels=4,
             radius_max_pixels=7,
@@ -1091,7 +1266,7 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
             data=city_points,
             get_position="[lon, lat]",
             get_text="name",
-            get_color=[90, 104, 110, 225],
+            get_color=city_txt_color,
             get_size=11,
             get_alignment_baseline="'top'",
             get_pixel_offset=[0, 10],
@@ -1100,8 +1275,8 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
             "ScatterplotLayer",
             data=selected_points,
             get_position="[lon, lat]",
-            get_fill_color=[31, 92, 102, 55],
-            get_line_color=[21, 63, 70, 245],
+            get_fill_color=sel_fill_color,
+            get_line_color=sel_line_color,
             stroked=True,
             line_width_min_pixels=2.5,
             get_radius=26000,
@@ -1113,7 +1288,7 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
             data=vehicle_points,
             get_position="[lon, lat]",
             get_fill_color="color",
-            get_line_color=[255, 255, 255, 255],
+            get_line_color=veh_line_color,
             stroked=True,
             line_width_min_pixels=1.5,
             get_radius=14000,
@@ -1126,10 +1301,10 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
             data=vehicle_points,
             get_position="[lon, lat]",
             get_text="vehicle_id",
-            get_color=[21, 63, 70, 255],
+            get_color=veh_txt_color,
             get_size=11,
             background=True,
-            get_background_color=[255, 255, 255, 230],
+            get_background_color=veh_txt_bg,
             background_padding=[4, 2, 4, 2],
             get_alignment_baseline="'bottom'",
             get_pixel_offset=[0, -12],
@@ -1147,10 +1322,15 @@ def _build_fleet_deck(evaluated_rows: list[tuple]) -> pdk.Deck:
         layers=layers,
         initial_view_state=view_state,
         map_provider="carto",
-        map_style="light",
+        map_style="dark" if IS_DARK else "light",
         tooltip={
             "html": "<b>{vehicle_id}</b> ({lot_id})<br/>{product} · {route}<br/>Status: {status}<br/>Spoilage risk: {risk_text}",
-            "style": {"backgroundColor": "#153F46", "color": "#FFFFFF", "fontSize": "12px"},
+            "style": {
+                "backgroundColor": "#1C2A30" if IS_DARK else "#153F46",
+                "color": "#FFFFFF",
+                "fontSize": "12px",
+                "border": "1px solid #32464F" if IS_DARK else "none",
+            },
         },
     )
 
@@ -1184,7 +1364,7 @@ def _render_live_fleet_fragment_body() -> None:
     k1.markdown(
         f'<div class="cg-kpi-card">'
         f'<div><div class="cg-kpi-label">Lots at Risk (&gt; 5%)</div>'
-        f'<div class="cg-kpi-value">{len(at_risk_rows)} <span style="font-size:0.88rem;font-weight:500;color:#5A686E;">of {len(active_rows)} active</span></div></div>'
+        f'<div class="cg-kpi-value">{len(at_risk_rows)} <span style="font-size:0.88rem;font-weight:500;color:var(--cg-muted);">of {len(active_rows)} active</span></div></div>'
         f'<div class="cg-kpi-sub">{high_risk_count} high risk (&gt;25%)</div>'
         f"</div>",
         unsafe_allow_html=True,
@@ -1200,7 +1380,7 @@ def _render_live_fleet_fragment_body() -> None:
     k3.markdown(
         f'<div class="cg-kpi-card">'
         f'<div><div class="cg-kpi-label">Lots Delivered</div>'
-        f'<div class="cg-kpi-value">{delivered_count} <span style="font-size:0.88rem;font-weight:500;color:#5A686E;">of {len(evaluated)}</span></div></div>'
+        f'<div class="cg-kpi-value">{delivered_count} <span style="font-size:0.88rem;font-weight:500;color:var(--cg-muted);">of {len(evaluated)}</span></div></div>'
         f'<div class="cg-kpi-sub">{sold_early_count} settled via early sale</div>'
         f"</div>",
         unsafe_allow_html=True,
@@ -1228,12 +1408,12 @@ def _render_live_fleet_fragment_body() -> None:
         deck = _build_fleet_deck(evaluated)
         st.pydeck_chart(deck, use_container_width=True, height=390)
         st.markdown(
-            """
+            f"""
             <div class="cg-legend">
-                <span><span class="cg-dot" style="background:#1E6F50;"></span>Low risk (&lt;5%)</span>
-                <span><span class="cg-dot" style="background:#B47300;"></span>Medium (5–25%)</span>
-                <span><span class="cg-dot" style="background:#B42318;"></span>High (&gt;25%)</span>
-                <span><span class="cg-dot" style="background:#1F5C66;"></span>Rerouted path</span>
+                <span><span class="cg-dot" style="background:{THEME['chart_safe']};"></span>Low risk (&lt;5%)</span>
+                <span><span class="cg-dot" style="background:{THEME['chart_warn']};"></span>Medium (5–25%)</span>
+                <span><span class="cg-dot" style="background:{THEME['chart_risk']};"></span>High (&gt;25%)</span>
+                <span><span class="cg-dot" style="background:{THEME['chart_primary']};"></span>Rerouted path</span>
                 <span><span class="cg-dot" style="background:#526066;"></span>Delivered / Settled</span>
             </div>
             """,
@@ -1307,11 +1487,11 @@ def _render_live_fleet_fragment_body() -> None:
         with st.container(border=True):
             c_info, c_metrics, c_rec, c_btn = st.columns([2.1, 1.6, 2.6, 1.1])
             with c_info:
-                selected_tag = " · <span style='color:#1F5C66;font-weight:700;'>Selected</span>" if is_selected else ""
+                selected_tag = " · <span style='color:var(--cg-heading);font-weight:700;'>Selected</span>" if is_selected else ""
                 st.markdown(
-                    f"<div style='font-weight:600;font-size:0.94rem;color:#153F46;'>"
+                    f"<div style='font-weight:600;font-size:0.94rem;color:var(--cg-heading);'>"
                     f"{svg_icon('truck')}{html.escape(lot['lot_id'])} · {html.escape(lot['product'])} ({lot['quantity_kg']:,} kg){selected_tag}</div>"
-                    f"<div style='font-size:0.8rem;color:#5A686E;margin:0.18rem 0 0.35rem 0;'>"
+                    f"<div style='font-size:0.8rem;color:var(--cg-muted);margin:0.18rem 0 0.35rem 0;'>"
                     f"{html.escape(lot['vehicle_id'])} · {html.escape(lot['origin_city'])} &rarr; {html.escape(lot['dest_city'])} · "
                     f"Price: {format_inr(price_kg)}/kg {source_badge_html(p_src)}"
                     f"</div>"
@@ -1321,22 +1501,22 @@ def _render_live_fleet_fragment_body() -> None:
 
             with c_metrics:
                 st.markdown(
-                    f"<div style='font-size:0.82rem;line-height:1.62;color:#1B2326;' class='tabular'>"
-                    f"<span style='color:#5A686E;'>Risk:</span> {risk_badge_html(decision['risk_label'], risk_pct)}<br>"
-                    f"<span style='color:#5A686E;'>Expected loss:</span> <strong style='color:#1B2326;'>{format_inr(decision['expected_loss_rs'])}</strong><br>"
-                    f"<span style='color:#5A686E;'>Shelf life left:</span> <strong style='color:#1B2326;'>{rem_pct:.1f}%</strong> · "
-                    f"<span style='color:#5A686E;'>Temp:</span> <strong style='color:#1B2326;'>{cons['latest_temp_c']:.1f}°C</strong><br>"
-                    f"<span style='color:#5A686E;'>Confidence:</span> <strong style='color:#1B2326;'>{decision['confidence']}</strong> ({decision['confidence_share']*100:.0f}%)"
+                    f"<div style='font-size:0.82rem;line-height:1.62;color:var(--cg-text);' class='tabular'>"
+                    f"<span style='color:var(--cg-muted);'>Risk:</span> {risk_badge_html(decision['risk_label'], risk_pct)}<br>"
+                    f"<span style='color:var(--cg-muted);'>Expected loss:</span> <strong style='color:var(--cg-text);'>{format_inr(decision['expected_loss_rs'])}</strong><br>"
+                    f"<span style='color:var(--cg-muted);'>Shelf life left:</span> <strong style='color:var(--cg-text);'>{rem_pct:.1f}%</strong> · "
+                    f"<span style='color:var(--cg-muted);'>Temp:</span> <strong style='color:var(--cg-text);'>{cons['latest_temp_c']:.1f}°C</strong><br>"
+                    f"<span style='color:var(--cg-muted);'>Confidence:</span> <strong style='color:var(--cg-text);'>{decision['confidence']}</strong> ({decision['confidence_share']*100:.0f}%)"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
 
             with c_rec:
                 st.markdown(
-                    f"<div style='font-size:0.85rem;font-weight:600;color:#153F46;'>"
+                    f"<div style='font-size:0.85rem;font-weight:600;color:var(--cg-heading);'>"
                     f"{html.escape(decision['recommended_action'])}"
                     f"</div>"
-                    f"<div style='font-size:0.8rem;color:#5A686E;margin-top:0.2rem;line-height:1.4;'>"
+                    f"<div style='font-size:0.8rem;color:var(--cg-muted);margin-top:0.2rem;line-height:1.4;'>"
                     f"{html.escape(decision['reason'])}"
                     f"</div>",
                     unsafe_allow_html=True,
@@ -1486,7 +1666,7 @@ with tab_detail:
     if decision["needs_human_review"]:
         st.markdown(
             f'<div class="cg-error-box">'
-            f"{svg_icon('alert', '#B42318')}NEEDS HUMAN REVIEW: No option keeps spoilage risk under 5%. "
+            f"{svg_icon('alert', THEME['risk_fg'])}NEEDS HUMAN REVIEW: No option keeps spoilage risk under 5%. "
             f"Lowest achievable risk is {decision['recommended_option']['spoilage_risk']*100:.1f}% ({html.escape(decision['recommended_action'])})."
             f"</div>",
             unsafe_allow_html=True,
@@ -1530,12 +1710,12 @@ with tab_detail:
     # Shelf-life remaining bar
     rem_pct = decision["remaining_shelf_life"] * 100.0
     used_pct = min(100.0, decision["consumed_total"] * 100.0)
-    bar_color = "#1E6F50" if rem_pct > 25 else ("#B47300" if rem_pct > 10 else "#B42318")
+    bar_color = THEME["chart_safe"] if rem_pct > 25 else (THEME["chart_warn"] if rem_pct > 10 else THEME["chart_risk"])
     st.markdown(
         f"""
         <div class="cg-kpi-card" style="min-height:auto;margin-bottom:0.85rem;">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.4rem;">
-                <span style="font-size:0.86rem;font-weight:600;color:#153F46;">Remaining Biological Shelf Life</span>
+                <span style="font-size:0.86rem;font-weight:600;color:var(--cg-heading);">Remaining Biological Shelf Life</span>
                 <span class="tabular" style="font-size:0.9rem;font-weight:700;color:{bar_color};">
                     {rem_pct:.2f}% remaining ({used_pct:.2f}% consumed)
                 </span>
@@ -1543,7 +1723,7 @@ with tab_detail:
             <div class="cg-bar-wrap">
                 <div class="cg-bar-fill" style="width:{max(1.0, rem_pct):.1f}%;background:{bar_color};"></div>
             </div>
-            <div style="font-size:0.78rem;color:#5A686E;margin-top:0.35rem;">
+            <div style="font-size:0.78rem;color:var(--cg-muted);margin-top:0.35rem;">
                 Reference shelf life: {lot['ref_shelf_life_hours']:.0f} h at {lot['ref_temp_c']:.0f}°C ·
                 Safe max temp: {lot['safe_max_temp_c']:.0f}°C · Cooler status: <strong>{html.escape(lot['cooler_status'].upper())}</strong>
             </div>
@@ -1591,7 +1771,7 @@ with tab_detail:
         st.markdown('<div class="cg-section-title">Cargo Temperature History</div>', unsafe_allow_html=True)
         temp_line = (
             alt.Chart(chart_df)
-            .mark_line(color="#1F5C66", strokeWidth=2)
+            .mark_line(color=THEME["chart_primary"], strokeWidth=2)
             .encode(
                 x=alt.X("Elapsed (h):Q", title="Hours in transit", scale=alt.Scale(domain=[0, max_x])),
                 y=alt.Y("Temperature (°C):Q", title="Temperature (°C)", scale=alt.Scale(zero=False, padding=2)),
@@ -1607,7 +1787,7 @@ with tab_detail:
                     "Reading Type:N",
                     scale=alt.Scale(
                         domain=["Simulated sensor", "Forward-filled"],
-                        range=["#1F5C66", "#B47300"],
+                        range=[THEME["chart_primary"], THEME["chart_warn"]],
                     ),
                     legend=alt.Legend(title=None),
                 ),
@@ -1629,12 +1809,12 @@ with tab_detail:
                 y="y:Q",
                 color=alt.Color(
                     "Threshold:N",
-                    scale=alt.Scale(domain=[ref_label, max_label], range=["#1E6F50", "#B42318"]),
+                    scale=alt.Scale(domain=[ref_label, max_label], range=[THEME["chart_safe"], THEME["chart_risk"]]),
                     legend=alt.Legend(title=None),
                 ),
             )
         )
-        temp_chart = _style_altair_light(
+        temp_chart = _style_altair(
             (temp_line + temp_pts + ref_rules)
             .resolve_scale(color="independent")
             .properties(height=295)
@@ -1645,7 +1825,7 @@ with tab_detail:
         st.markdown('<div class="cg-section-title">Remaining Shelf Life Over Time</div>', unsafe_allow_html=True)
         rem_base = (
             alt.Chart(chart_df)
-            .mark_area(line={"color": "#3B6E8C", "strokeWidth": 2}, color="#DCE7EE", opacity=0.55)
+            .mark_area(line={"color": THEME["accent"], "strokeWidth": 2}, color=THEME["area_fill"], opacity=0.55)
             .encode(
                 x=alt.X("Elapsed (h):Q", title="Hours in transit", scale=alt.Scale(domain=[0, max_x])),
                 y=alt.Y("Remaining Shelf Life (%):Q", title="Remaining (%)", scale=alt.Scale(domain=[0, 100])),
@@ -1653,7 +1833,7 @@ with tab_detail:
             )
             .properties(height=295)
         )
-        st.altair_chart(_style_altair_light(rem_base), use_container_width=True, theme=None)
+        st.altair_chart(_style_altair(rem_base), use_container_width=True, theme=None)
 
     # Formula check expander (clean non-truncating cards + readable code pills)
     with st.expander("Formula check (verify by hand)"):
@@ -1703,7 +1883,7 @@ with tab_detail:
 
         st.markdown(
             f"""
-            <div style="margin-top:0.75rem;font-size:0.84rem;color:#1B2326;line-height:1.65;">
+            <div style="margin-top:0.75rem;font-size:0.84rem;color:var(--cg-text);line-height:1.65;">
                 <strong>Fixed Q10=2 formula breakdown:</strong><br>
                 • <code>rate_multiplier = 2 ** ((T - ref_temp_c) / 10)</code> → at <code>{cons['latest_temp_c']:.2f}°C</code> vs <code>{lot['ref_temp_c']:.1f}°C</code>: <code>2 ** (({cons['latest_temp_c']:.2f} - {lot['ref_temp_c']:.1f}) / 10) = {cons['latest_rate']:.4f}</code><br>
                 • <strong>Pre-transit aging</strong> (<code>{lot['pre_transit_hours']:.1f} h</code> at <code>{lot['pre_transit_temp_c']:.1f}°C</code>, rate <code>{pre_rate:.4f}x</code>): <code>({lot['pre_transit_hours']:.1f} / {lot['ref_shelf_life_hours']:.0f}) * {pre_rate:.4f} = {pre_pct:.2f}%</code><br>
@@ -1800,7 +1980,7 @@ with tab_eval:
         )
         e3.markdown(
             f'<div class="cg-kpi-card"><div><div class="cg-kpi-label">Avoidable Loss Reduced</div>'
-            f'<div class="cg-kpi-value" style="color:#1E6F50;">{ev["avoidable_loss_reduced_pct"]:.1f}%</div></div>'
+            f'<div class="cg-kpi-value" style="color:var(--cg-safe-fg);">{ev["avoidable_loss_reduced_pct"]:.1f}%</div></div>'
             f'<div class="cg-kpi-sub">Savings across {ev["n_lots"]} simulated lots</div></div>',
             unsafe_allow_html=True,
         )
@@ -1836,17 +2016,17 @@ with tab_eval:
             valid_cal = cal_df.dropna(subset=["Mean Predicted Risk (%)", "Actual Spoiled (%)"])
             if not valid_cal.empty:
                 diag_df = pd.DataFrame({"x": [0, 100], "y": [0, 100]})
-                diag_line = alt.Chart(diag_df).mark_line(strokeDash=[5, 4], color="#9AA5AA").encode(x="x:Q", y="y:Q")
+                diag_line = alt.Chart(diag_df).mark_line(strokeDash=[5, 4], color=THEME["chart_diag"]).encode(x="x:Q", y="y:Q")
                 cal_pts = (
                     alt.Chart(valid_cal)
-                    .mark_line(point=alt.OverlayMarkDef(color="#1F5C66", size=55), color="#1F5C66", strokeWidth=2)
+                    .mark_line(point=alt.OverlayMarkDef(color=THEME["chart_primary"], size=55), color=THEME["chart_primary"], strokeWidth=2)
                     .encode(
                         x=alt.X("Mean Predicted Risk (%):Q", title="Predicted risk (%)", scale=alt.Scale(domain=[0, 100])),
                         y=alt.Y("Actual Spoiled (%):Q", title="Observed spoilage (%)", scale=alt.Scale(domain=[0, 100])),
                         tooltip=["Risk Bucket", "Lots", "Mean Predicted Risk (%)", "Actual Spoiled (%)"],
                     )
                 )
-                cal_chart = _style_altair_light((diag_line + cal_pts).properties(height=345))
+                cal_chart = _style_altair((diag_line + cal_pts).properties(height=345))
                 st.altair_chart(cal_chart, use_container_width=True, theme=None)
 
         st.markdown('<div class="cg-section-title">Actions Chosen Under Policy B</div>', unsafe_allow_html=True)
